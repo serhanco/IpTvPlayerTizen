@@ -19,7 +19,9 @@
     PLAYLISTS: 'alfa_iptv_playlists',
     ACTIVE_PLAYLIST: 'alfa_iptv_active_playlist',
     FAVORITES: 'alfa_iptv_favorites',
-    RECENT: 'alfa_iptv_recent'
+    RECENT: 'alfa_iptv_recent',
+    TMDB_API_KEY: 'alfa_iptv_tmdb_key',
+    XTREAM_CONFIG: 'alfa_iptv_xtream_config'
   };
 
   var DEFAULT_EXPERIMENTAL = {
@@ -114,6 +116,35 @@
     var valid = LANGUAGES.indexOf(lang) !== -1 ? lang : DEFAULT_LANGUAGE;
     writeLocal(KEYS.LANGUAGE, valid);
     return valid;
+  }
+
+  // --- TMDB & Xtream ---
+  function getTmdbApiKey() {
+    return readLocal(KEYS.TMDB_API_KEY, '');
+  }
+
+  function setTmdbApiKey(key) {
+    var val = String(key || '').trim();
+    writeLocal(KEYS.TMDB_API_KEY, val);
+    return val;
+  }
+
+  function getXtreamConfig() {
+    return readLocal(KEYS.XTREAM_CONFIG, null);
+  }
+
+  function setXtreamConfig(cfg) {
+    if (!cfg) {
+      removeLocal(KEYS.XTREAM_CONFIG);
+      return null;
+    }
+    var next = {
+      server: String(cfg.server || '').trim(),
+      username: String(cfg.username || '').trim(),
+      password: String(cfg.password || '').trim()
+    };
+    writeLocal(KEYS.XTREAM_CONFIG, next);
+    return next;
   }
 
   // --- Sleep Timer ---
@@ -455,6 +486,10 @@
     setTheme: setTheme,
     getLanguage: getLanguage,
     setLanguage: setLanguage,
+    getTmdbApiKey: getTmdbApiKey,
+    setTmdbApiKey: setTmdbApiKey,
+    getXtreamConfig: getXtreamConfig,
+    setXtreamConfig: setXtreamConfig,
     getSleepTimer: getSleepTimer,
     setSleepTimer: setSleepTimer,
     clearSleepTimer: clearSleepTimer,

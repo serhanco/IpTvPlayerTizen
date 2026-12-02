@@ -32,6 +32,11 @@
     this.avplayEl = refs.avplayEl;
     this.osdEl = refs.osdEl;
     this.statusEl = refs.statusEl;
+    this.previewVideoEl = refs.previewVideoEl || null;
+    this.previewPlaceholderEl = refs.previewPlaceholderEl || null;
+    if (typeof refs.onEnded === 'function') {
+      this.opts.onEnded = refs.onEnded;
+    }
 
     function msg(key, fallback) {
       return global.AppI18n ? global.AppI18n.t(key) : fallback;
@@ -58,6 +63,11 @@
         self._setStatus(msg('banner.networkOffline', 'Stream error'));
         if (global.NetworkGuard && self.sessionId) {
           global.NetworkGuard.markStreamError(self.sessionId, 'html5-video-error');
+        }
+      });
+      this.videoEl.addEventListener('ended', function () {
+        if (typeof self.opts.onEnded === 'function') {
+          self.opts.onEnded(self.currentItem);
         }
       });
     }
@@ -138,8 +148,37 @@
     }
   };
 
+  AppPlayerController.prototype.playPreview = function (item) {
+    if (!item || !item.url || !this.previewVideoEl) return;
+    if (this.previewPlaceholderEl) this.previewPlaceholderEl.classList.add('hidden');
+    this.previewVideoEl.classList.remove('hidden');
+    this.previewVideoEl.muted = false;
+    this.previewVideoEl.src = item.url;
+    var vid = this.previewVideoEl;
+    try {
+      var p = vid.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(function () {
+          // Browser autoplay policy fallback: retry muted
+          vid.muted = true;
+          vid.play().catch(function () {});
+        });
+      }
+    } catch (_e) {}
+  };
+
+  AppPlayerController.prototype.stopPreview = function () {
+    if (!this.previewVideoEl) return;
+    try { this.previewVideoEl.pause(); } catch (_e) {}
+    this.previewVideoEl.removeAttribute('src');
+    this.previewVideoEl.load();
+    this.previewVideoEl.classList.add('hidden');
+    if (this.previewPlaceholderEl) this.previewPlaceholderEl.classList.remove('hidden');
+  };
+
   AppPlayerController.prototype.play = function (item) {
     if (!item || !item.url) return;
+    this.stopPreview();
     this.stop(true);
 
     this.currentItem = item;
@@ -213,6 +252,15 @@
         },
         onstreamcompleted: function () {
           self._setStatus(global.AppI18n ? global.AppI18n.t('common.ready') : 'Ready');
+          if (typeof self.opts.onEnded === 'function') {
+            self.opts.onEnded(self.currentItem);
+          }
+        },
+        onplaycompletion: function () {
+          self._setStatus(global.AppI18n ? global.AppI18n.t('common.ready') : 'Ready');
+          if (typeof self.opts.onEnded === 'function') {
+            self.opts.onEnded(self.currentItem);
+          }
         }
       });
       avplay.prepareAsync(

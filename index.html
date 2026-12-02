@@ -113,9 +113,9 @@
 
           <aside class="preview-panel">
             <div id="previewBox" class="preview-box">
-              <video id="previewVideo" class="player-video hidden" playsinline muted></video>
-              <div id="previewPlaceholder" class="preview-box__placeholder" data-i18n="live.subtitle">
-                Select a channel to watch
+              <video id="previewVideo" class="preview-video hidden" playsinline></video>
+              <div id="previewPlaceholder" class="preview-box__placeholder" data-i18n="live.previewHint">
+                Click a channel to preview here, double-click for fullscreen
               </div>
             </div>
             <div>
@@ -221,6 +221,18 @@
               <button id="btnUploadM3uFile" class="btn focusable" type="button" data-i18n="settings.uploadFile">Choose File</button>
               <button id="btnLoadSampleM3u" class="btn focusable" type="button" data-i18n="settings.loadSample">Sample List</button>
               <input id="m3uFileInput" type="file" accept=".m3u,.m3u8,.txt" class="hidden" />
+            </div>
+            <div class="settings-card__title" data-i18n="settings.xtreamTitle">Xtream Codes API</div>
+            <div class="search-bar">
+              <input id="xtreamServerInput" class="input focusable" type="url" data-i18n-placeholder="settings.xtreamServer" placeholder="Server URL (e.g. http://host:8080)" />
+              <input id="xtreamUserInput" class="input focusable" type="text" data-i18n-placeholder="settings.xtreamUsername" placeholder="Username" />
+              <input id="xtreamPassInput" class="input focusable" type="password" data-i18n-placeholder="settings.xtreamPassword" placeholder="Password" />
+              <button id="btnConnectXtream" class="btn btn--primary focusable" type="button" data-i18n="settings.connectXtream">Connect</button>
+            </div>
+            <div class="search-bar">
+              <span class="view-subtitle" data-i18n="settings.tmdbApiKey">TMDB API Key (Optional)</span>
+              <input id="tmdbApiKeyInput" class="input focusable" type="text" data-i18n-placeholder="settings.tmdbPlaceholder" placeholder="Optional TMDB v3 API Key for posters & ratings" />
+              <button id="btnSaveTmdbKey" class="btn focusable" type="button" data-i18n="common.save">Save</button>
             </div>
             <div class="row-wrap" id="savedPlaylistsRow"></div>
           </div>
@@ -416,6 +428,8 @@
     <button id="btnWakeFromSleep" class="btn btn--primary focusable" type="button" data-i18n="common.close">Close</button>
   </div>
 
+  <div id="appToast" class="toast hidden" role="status"></div>
+
   <!-- Tizen WebAPIs (present on Tizen TV, safely ignored in standard browsers) -->
   <script type="text/javascript" src="$WEBAPIS/webapis/webapis.js"></script>
   <!-- Core Platform & Data Layer -->
@@ -423,6 +437,7 @@
   <script src="js/storage.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/m3u-parser.js"></script>
+  <script src="js/xtream.js"></script>
   <script src="js/network-guard.js"></script>
   <script src="js/updater.js"></script>
   <!-- UI & Player Layer -->

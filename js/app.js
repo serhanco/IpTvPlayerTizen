@@ -41,6 +41,9 @@
     filters: { live: ALL_GROUP_TOKEN, movies: ALL_GROUP_TOKEN, series: ALL_GROUP_TOKEN },
     pages: { live: 1, movies: 1, series: 1 },
     selectedLiveItem: null,
+    previewPlayingId: null,
+    activeSeriesContext: null,
+    toastTimer: null,
     sleepInterval: null,
     lastUpdateResult: null,
     dpad: null
@@ -48,6 +51,17 @@
 
   function $(id) {
     return document.getElementById(id);
+  }
+
+  function showToast(msg) {
+    var el = $('appToast');
+    if (!el || !msg) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    if (state.toastTimer) clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () {
+      el.classList.add('hidden');
+    }, 3500);
   }
 
   function t(key, vars) {
@@ -252,6 +266,10 @@
 
   // --- View Switching ---
   function switchView(viewId) {
+    if (state.view === 'live' && viewId !== 'live' && global.AppPlayer) {
+      global.AppPlayer.stopPreview();
+      state.previewPlayingId = null;
+    }
     state.view = viewId;
     var views = document.querySelectorAll('.stage .view');
     for (var i = 0; i < views.length; i++) {
@@ -324,6 +342,15 @@
   async function loadM3uFromUrl(url) {
     var clean = String(url || '').trim();
     if (!clean) return;
+    if (global.XtreamClient && typeof global.XtreamClient.detectFromUrl === 'function') {
+      var detected = global.XtreamClient.detectFromUrl(clean);
+      if (detected) {
+        if ($('xtreamServerInput')) $('xtreamServerInput').value = detected.server;
+        if ($('xtreamUserInput')) $('xtreamUserInput').value = detected.username;
+        if ($('xtreamPassInput')) $('xtreamPassInput').value = detected.password;
+        showToast(t('settings.xtreamDetected'));
+      }
+    }
     $('playlistParseStatus').textContent = t('player.loading');
     try {
       var res = await fetch(clean);
@@ -334,6 +361,44 @@
     } catch (err) {
       $('playlistParseStatus').textContent = t('settings.playlistError', {
         message: (err && err.message) || 'Error'
+      });
+    }
+  }
+
+  async function connectXtream(server, username, password) {
+    if (!global.XtreamClient) return;
+    var srv = String(server || '').trim();
+    var usr = String(username || '').trim();
+    var pwd = String(password || '').trim();
+    if (!srv || !usr || !pwd) return;
+
+    if (global.AppStorage && typeof global.AppStorage.setXtreamConfig === 'function') {
+      global.AppStorage.setXtreamConfig({ server: srv, username: usr, password: pwd });
+    }
+    $('playlistParseStatus').textContent = t('settings.xtreamConnecting');
+    try {
+      var parsed = await global.XtreamClient.fetchPlaylist(srv, usr, pwd, function (p) {
+        if (p && p.stage) {
+          $('playlistParseStatus').textContent = t('settings.xtreamConnecting') + ' (' + p.stage + ')';
+        }
+      });
+      var id = 'xtream_' + Date.now();
+      var meta = {
+        id: id,
+        name: 'Xtream: ' + usr,
+        url: srv,
+        count: parsed.stats.total,
+        updatedAt: Date.now()
+      };
+      if (global.AppStorage) {
+        global.AppStorage.savePlaylistMeta(meta);
+        global.AppStorage.setActivePlaylistId(id);
+        await global.AppStorage.savePlaylistData(id, '', parsed);
+      }
+      applyParsedPlaylist(meta, parsed);
+    } catch (err) {
+      $('playlistParseStatus').textContent = t('settings.playlistError', {
+        message: (err && err.message) || 'Xtream Error'
       });
     }
   }
@@ -437,8 +502,18 @@
         renderLivePreview(ch);
       });
       btn.addEventListener('click', function () {
+        if (state.previewPlayingId === ch.id) {
+          playItem(ch);
+          return;
+        }
         renderLivePreview(ch);
-        playItem(ch);
+        state.previewPlayingId = ch.id;
+        if (global.AppPlayer) {
+          global.AppPlayer.playPreview(ch);
+        }
+        var rows = listEl.querySelectorAll('.channel-row');
+        for (var r = 0; r < rows.length; r++) rows[r].classList.remove('is-playing');
+        btn.classList.add('is-playing');
       });
       listEl.appendChild(btn);
     });
@@ -458,14 +533,16 @@
     $('btnPreviewFav').textContent = isFav ? t('live.removeFavorite') : t('live.addFavorite');
   }
 
-  function createMediaCard(item, subtitleText, onClick) {
+  function createMediaCard(item, subtitleText, onClick, mediaType) {
     var card = document.createElement('button');
     card.type = 'button';
     card.className = 'media-card focusable';
-    var poster = item.logo || item.poster || '';
+    var poster = item.poster || item.logo || '';
+    var ratingHtml = item.rating ? '<span class="media-card__rating">★ ' + escapeHtml(item.rating) + '</span>' : '';
     card.innerHTML =
       '<div class="media-card__poster">' +
         (poster ? '<img src="' + escapeHtml(poster) + '" alt="" onerror="this.remove()" />' : '<span class="media-card__fallback">🎬</span>') +
+        ratingHtml +
         (item.quality ? '<span class="media-card__quality">' + escapeHtml(item.quality) + '</span>' : '') +
       '</div>' +
       '<div class="media-card__body">' +
@@ -473,6 +550,36 @@
         '<div class="media-card__meta">' + escapeHtml(subtitleText) + '</div>' +
       '</div>';
     card.addEventListener('click', onClick);
+
+    // Optional lazy TMDB enrichment if API key is configured
+    if (!poster && mediaType && global.XtreamClient && global.AppStorage) {
+      var apiKey = global.AppStorage.getTmdbApiKey();
+      if (apiKey) {
+        global.XtreamClient.fetchTmdbMetadata(item.name, item.year, mediaType, apiKey).then(function (meta) {
+          if (!meta || !card.isConnected) return;
+          if (meta.poster) item.poster = meta.poster;
+          if (meta.rating) item.rating = meta.rating;
+          if (meta.plot) item.plot = meta.plot;
+          if (meta.year) item.year = meta.year;
+          var posterWrap = card.querySelector('.media-card__poster');
+          if (posterWrap && meta.poster) {
+            var fb = posterWrap.querySelector('.media-card__fallback');
+            if (fb) fb.remove();
+            var img = document.createElement('img');
+            img.src = meta.poster;
+            img.alt = '';
+            img.onerror = function () { img.remove(); };
+            posterWrap.insertBefore(img, posterWrap.firstChild);
+          }
+          if (posterWrap && meta.rating && !posterWrap.querySelector('.media-card__rating')) {
+            var rb = document.createElement('span');
+            rb.className = 'media-card__rating';
+            rb.textContent = '★ ' + meta.rating;
+            posterWrap.appendChild(rb);
+          }
+        }).catch(function () {});
+      }
+    }
     return card;
   }
 
@@ -502,7 +609,7 @@
       return;
     }
     slice.forEach(function (m) {
-      grid.appendChild(createMediaCard(m, m.group || t('nav.movies'), function () { playItem(m); }));
+      grid.appendChild(createMediaCard(m, m.group || t('nav.movies'), function () { playItem(m); }, 'movie'));
     });
   }
 
@@ -532,9 +639,11 @@
       return;
     }
     slice.forEach(function (sg) {
-      grid.appendChild(createMediaCard(sg, t('common.episodesCount', { count: sg.episodeCount || 0 }), function () {
+      var epCount = sg.episodeCount || (sg.seasonList ? sg.seasonList.reduce(function (acc, s) { return acc + s.episodes.length; }, 0) : 0);
+      var subText = epCount ? t('common.episodesCount', { count: epCount }) : (sg.group || t('nav.series'));
+      grid.appendChild(createMediaCard(sg, subText, function () {
         openSeriesModal(sg);
-      }));
+      }, 'tv'));
     });
   }
 
@@ -611,32 +720,108 @@
     }
   }
 
+  function getSeriesSeasonsList(sg) {
+    if (sg.seasonList && sg.seasonList.length) return sg.seasonList;
+    var seasonKeys = Object.keys(sg.seasons || {}).sort(function (a, b) { return Number(a) - Number(b); });
+    return seasonKeys.map(function (k) {
+      return { season: Number(k) || 1, episodes: sg.seasons[k] || [] };
+    });
+  }
+
+  function renderSeriesModalBody(body, sg, activeSeasonNum) {
+    body.innerHTML = '';
+    var poster = sg.poster || sg.logo || '';
+    var hero = document.createElement('div');
+    hero.className = 'series-hero';
+    hero.innerHTML =
+      (poster ? '<img class="series-hero__poster" src="' + escapeHtml(poster) + '" alt="" onerror="this.remove()" />' : '') +
+      '<div class="series-hero__meta">' +
+        '<div class="row-wrap">' +
+          (sg.rating ? '<span class="tag tag--accent">' + escapeHtml(t('series.ratingLabel')) + ': ★ ' + escapeHtml(sg.rating) + '</span>' : '') +
+          (sg.year ? '<span class="tag">' + escapeHtml(sg.year) + '</span>' : '') +
+          (sg.group ? '<span class="tag">' + escapeHtml(sg.group) + '</span>' : '') +
+        '</div>' +
+        '<p class="series-hero__plot">' + escapeHtml(sg.plot || t('series.noPlot')) + '</p>' +
+      '</div>';
+    body.appendChild(hero);
+
+    var seasonsList = getSeriesSeasonsList(sg);
+    if (!seasonsList.length) {
+      var empty = document.createElement('div');
+      empty.className = 'view-subtitle';
+      empty.textContent = t('series.empty');
+      body.appendChild(empty);
+      return;
+    }
+
+    var selectedSeason = activeSeasonNum || seasonsList[0].season;
+    var tabs = document.createElement('div');
+    tabs.className = 'season-tabs';
+    seasonsList.forEach(function (sObj) {
+      var tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'btn btn--sm focusable' + (sObj.season === selectedSeason ? ' btn--primary' : '');
+      tab.textContent = t('series.seasonLabel', { num: sObj.season });
+      tab.addEventListener('click', function () {
+        renderSeriesModalBody(body, sg, sObj.season);
+        if (state.dpad) state.dpad.focusFirst('#appModalBackdrop');
+      });
+      tabs.appendChild(tab);
+    });
+    body.appendChild(tabs);
+
+    var currentSeasonObj = seasonsList.find(function (sObj) { return sObj.season === selectedSeason; }) || seasonsList[0];
+    (currentSeasonObj.episodes || []).forEach(function (ep) {
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'channel-row focusable';
+      row.innerHTML =
+        '<div class="channel-row__left">' +
+          '<span class="channel-row__num">' + escapeHtml(t('series.episodeLabel', { num: ep.episode || '?' })) + '</span>' +
+          '<div class="channel-row__meta"><div class="channel-row__name">' + escapeHtml(ep.name) + '</div></div>' +
+        '</div>' +
+        (ep.quality ? '<span class="tag">' + escapeHtml(ep.quality) + '</span>' : '');
+      row.addEventListener('click', function () {
+        closeModal();
+        playItem(ep, sg);
+      });
+      body.appendChild(row);
+    });
+  }
+
   function openSeriesModal(sg) {
     openModal(sg.name, function (body) {
-      var seasonKeys = Object.keys(sg.seasons || {}).sort(function (a, b) { return Number(a) - Number(b); });
-      seasonKeys.forEach(function (sKey) {
-        var header = document.createElement('div');
-        header.className = 'view-subtitle';
-        header.textContent = t('common.season', { num: sKey });
-        body.appendChild(header);
-
-        sg.seasons[sKey].forEach(function (ep) {
-          var row = document.createElement('button');
-          row.type = 'button';
-          row.className = 'channel-row focusable';
-          row.innerHTML =
-            '<div class="channel-row__left">' +
-              '<span class="channel-row__num">E' + (ep.episode || '?') + '</span>' +
-              '<div class="channel-row__meta"><div class="channel-row__name">' + escapeHtml(ep.name) + '</div></div>' +
-            '</div>' +
-            (ep.quality ? '<span class="tag">' + escapeHtml(ep.quality) + '</span>' : '');
-          row.addEventListener('click', function () {
-            closeModal();
-            playItem(ep);
+      var seasonsList = getSeriesSeasonsList(sg);
+      if (sg.seriesId && sg.xtream && !seasonsList.length && global.XtreamClient) {
+        body.innerHTML = '<div class="view-subtitle">' + escapeHtml(t('series.loadingInfo')) + '</div>';
+        global.XtreamClient.fetchSeriesInfo(sg.xtream.server, sg.xtream.username, sg.xtream.password, sg.seriesId)
+          .then(function (info) {
+            if (info) {
+              if (info.poster) sg.poster = info.poster;
+              if (info.rating) sg.rating = info.rating;
+              if (info.plot) sg.plot = info.plot;
+              if (info.year) sg.year = info.year;
+              if (info.seasons && info.seasons.length) {
+                sg.seasonList = info.seasons;
+                sg.seasons = {};
+                sg.episodeCount = 0;
+                info.seasons.forEach(function (sObj) {
+                  sg.seasons[sObj.season] = sObj.episodes;
+                  sg.episodeCount += sObj.episodes.length;
+                });
+              }
+            }
+            if (body.isConnected) {
+              renderSeriesModalBody(body, sg);
+              if (state.dpad) state.dpad.focusFirst('#appModalBackdrop');
+            }
+          })
+          .catch(function () {
+            if (body.isConnected) renderSeriesModalBody(body, sg);
           });
-          body.appendChild(row);
-        });
-      });
+        return;
+      }
+      renderSeriesModalBody(body, sg);
     });
   }
 
@@ -656,8 +841,11 @@
   }
 
   // --- Playback ---
-  function playItem(item) {
+  function playItem(item, seriesContext) {
     if (!item || !global.AppPlayer) return;
+    state.activeSeriesContext = seriesContext
+      ? { seriesGroup: seriesContext, currentEpisode: item }
+      : null;
     $('osdTitle').textContent = item.name || 'Stream';
     $('osdSub').textContent = (item.group || item.category || 'IPTV') + (item.quality ? ' • ' + item.quality : '');
     if (global.AppStorage) {
@@ -886,6 +1074,15 @@
     $('btnLoadSampleM3u').addEventListener('click', function () {
       ingestM3uText('Sample List', '', SAMPLE_M3U);
     });
+    $('btnConnectXtream').addEventListener('click', function () {
+      connectXtream($('xtreamServerInput').value, $('xtreamUserInput').value, $('xtreamPassInput').value);
+    });
+    $('btnSaveTmdbKey').addEventListener('click', function () {
+      if (global.AppStorage && typeof global.AppStorage.setTmdbApiKey === 'function') {
+        global.AppStorage.setTmdbApiKey($('tmdbApiKeyInput').value.trim());
+        showToast(t('settings.tmdbSaved'));
+      }
+    });
 
     var langBtns = document.querySelectorAll('#languageSelectorRow .lang-opt');
     for (var l = 0; l < langBtns.length; l++) {
@@ -1033,8 +1230,38 @@
         videoEl: $('html5Video'),
         avplayEl: $('avplayObject'),
         osdEl: $('playerOsd'),
-        statusEl: $('osdStatus')
+        statusEl: $('osdStatus'),
+        previewVideoEl: $('previewVideo'),
+        previewPlaceholderEl: $('previewPlaceholder'),
+        onEnded: function () {
+          if (state.activeSeriesContext && global.M3UParser && typeof global.M3UParser.getNextEpisode === 'function') {
+            var nextEp = global.M3UParser.getNextEpisode(
+              state.activeSeriesContext.seriesGroup,
+              state.activeSeriesContext.currentEpisode
+            );
+            if (nextEp) {
+              showToast(t('series.upNext', { title: nextEp.name }));
+              playItem(nextEp, state.activeSeriesContext.seriesGroup);
+              return;
+            }
+          }
+          closePlayer();
+        }
       });
+    }
+
+    if (global.AppStorage) {
+      if (typeof global.AppStorage.getTmdbApiKey === 'function' && $('tmdbApiKeyInput')) {
+        $('tmdbApiKeyInput').value = global.AppStorage.getTmdbApiKey() || '';
+      }
+      if (typeof global.AppStorage.getXtreamConfig === 'function') {
+        var xcfg = global.AppStorage.getXtreamConfig();
+        if (xcfg) {
+          if ($('xtreamServerInput')) $('xtreamServerInput').value = xcfg.server || '';
+          if ($('xtreamUserInput')) $('xtreamUserInput').value = xcfg.username || '';
+          if ($('xtreamPassInput')) $('xtreamPassInput').value = xcfg.password || '';
+        }
+      }
     }
 
     startClock();

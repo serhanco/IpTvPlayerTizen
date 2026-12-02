@@ -182,12 +182,21 @@
     var keys = Object.keys(seriesMap);
     for (var k = 0; k < keys.length; k++) {
       var sg = seriesMap[keys[k]];
-      var seasonKeys = Object.keys(sg.seasons);
+      var seasonKeys = Object.keys(sg.seasons).sort(function (a, b) {
+        return Number(a) - Number(b);
+      });
+      var seasonList = [];
       for (var s = 0; s < seasonKeys.length; s++) {
-        sg.seasons[seasonKeys[s]].sort(function (a, b) {
+        var sNum = Number(seasonKeys[s]);
+        var eps = sg.seasons[seasonKeys[s]].sort(function (a, b) {
           return (a.episode || 0) - (b.episode || 0);
         });
+        seasonList.push({
+          season: sNum,
+          episodes: eps
+        });
       }
+      sg.seasonList = seasonList;
       seriesGroups.push(sg);
     }
 
@@ -355,10 +364,77 @@
     });
   }
 
+  function normalizeSeasonList(seriesGroup) {
+    if (!seriesGroup) {
+      return [];
+    }
+    if (Array.isArray(seriesGroup.seasonList) && seriesGroup.seasonList.length) {
+      return seriesGroup.seasonList;
+    }
+    if (Array.isArray(seriesGroup.seasons)) {
+      return seriesGroup.seasons.slice().sort(function (a, b) {
+        return Number(a.season) - Number(b.season);
+      });
+    }
+    if (seriesGroup.seasons && typeof seriesGroup.seasons === 'object') {
+      var keys = Object.keys(seriesGroup.seasons).sort(function (a, b) {
+        return Number(a) - Number(b);
+      });
+      var list = [];
+      for (var i = 0; i < keys.length; i++) {
+        list.push({
+          season: Number(keys[i]),
+          episodes: seriesGroup.seasons[keys[i]] || []
+        });
+      }
+      return list;
+    }
+    return [];
+  }
+
+  function getNextEpisode(seriesGroup, currentEpisode) {
+    if (!seriesGroup || !currentEpisode) {
+      return null;
+    }
+    var seasons = normalizeSeasonList(seriesGroup);
+    if (!seasons.length) {
+      return null;
+    }
+
+    var curSeason = Number(currentEpisode.season || 1);
+    var curEpNum = Number(currentEpisode.episode || 0);
+    var curId = currentEpisode.id;
+
+    for (var s = 0; s < seasons.length; s++) {
+      var seasonObj = seasons[s];
+      var eps = seasonObj.episodes || [];
+      if (Number(seasonObj.season) === curSeason) {
+        for (var e = 0; e < eps.length; e++) {
+          var ep = eps[e];
+          var isMatch = (curId && ep.id === curId) || (Number(ep.episode) === curEpNum);
+          if (isMatch) {
+            if (e + 1 < eps.length) {
+              return eps[e + 1];
+            }
+            // End of current season -> first episode of next season
+            for (var ns = s + 1; ns < seasons.length; ns++) {
+              if (seasons[ns].episodes && seasons[ns].episodes.length) {
+                return seasons[ns].episodes[0];
+              }
+            }
+            return null;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   var M3UParser = {
     extractQuality: extractQuality,
     parseSeriesInfo: parseSeriesInfo,
     classifyEntry: classifyEntry,
+    getNextEpisode: getNextEpisode,
     parseSync: parseSync,
     parseAsync: parseAsync
   };

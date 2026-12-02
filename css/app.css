@@ -593,6 +593,13 @@ body {
   font-size: 0.95rem;
 }
 
+.preview-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
 .preview-info__title {
   font-size: 1.25rem;
   font-weight: 700;
@@ -667,6 +674,19 @@ body {
   background: rgba(7, 10, 16, 0.85);
   color: var(--accent);
   border: 1px solid rgba(var(--accent-rgb), 0.4);
+}
+
+.media-card__rating {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.18rem 0.45rem;
+  border-radius: 0.3rem;
+  background: rgba(7, 10, 16, 0.85);
+  color: #fbbf24;
+  border: 1px solid rgba(251, 191, 36, 0.45);
 }
 
 .media-card__body {
@@ -999,6 +1019,65 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
+}
+
+.series-hero {
+  display: flex;
+  gap: 1.1rem;
+  padding: 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.series-hero__poster {
+  width: 7.5rem;
+  height: 10.5rem;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background: #10192b;
+  flex-shrink: 0;
+}
+
+.series-hero__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.series-hero__plot {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.season-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.toast {
+  position: fixed;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 960;
+  padding: 0.75rem 1.35rem;
+  border-radius: 999px;
+  background: rgba(13, 19, 31, 0.96);
+  border: 1px solid var(--accent);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+  color: var(--text-primary);
+  font-size: 0.96rem;
+  font-weight: 600;
 }
 
 .empty-state {
