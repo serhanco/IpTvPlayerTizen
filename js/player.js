@@ -130,6 +130,10 @@
     if (this.osdEl.classList.contains('is-hidden')) {
       this.showOsd(true);
     } else {
+      if (this.osdTimer) {
+        clearTimeout(this.osdTimer);
+        this.osdTimer = null;
+      }
       this.osdEl.classList.add('is-hidden');
     }
   };

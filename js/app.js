@@ -969,13 +969,53 @@
     });
 
     $('btnModalClose').addEventListener('click', closeModal);
-    $('btnOsdPrev').addEventListener('click', function () { stepLiveChannel(-1); });
-    $('btnOsdNext').addEventListener('click', function () { stepLiveChannel(1); });
-    $('btnOsdPlayPause').addEventListener('click', function () { global.AppPlayer.togglePlayPause(); });
+    $('btnOsdPrev').addEventListener('click', function () {
+      global.AppPlayer.showOsd(true);
+      stepLiveChannel(-1);
+    });
+    $('btnOsdNext').addEventListener('click', function () {
+      global.AppPlayer.showOsd(true);
+      stepLiveChannel(1);
+    });
+    $('btnOsdPlayPause').addEventListener('click', function () {
+      global.AppPlayer.togglePlayPause();
+    });
     $('btnOsdFav').addEventListener('click', function () {
+      global.AppPlayer.showOsd(true);
       if (global.AppPlayer.currentItem) toggleFavoriteCurrent(global.AppPlayer.currentItem);
     });
+    $('btnOsdSettings').addEventListener('click', function () {
+      closePlayer();
+      switchView('settings');
+    });
     $('btnOsdClose').addEventListener('click', closePlayer);
+
+    var previewBox = $('previewBox');
+    if (previewBox) {
+      previewBox.addEventListener('dblclick', function () {
+        if (state.selectedLiveItem) playItem(state.selectedLiveItem);
+      });
+    }
+
+    var playerOverlay = $('playerOverlay');
+    if (playerOverlay) {
+      playerOverlay.addEventListener('click', function (e) {
+        if (e.target && e.target.closest && (e.target.closest('.osd-controls') || e.target.closest('button'))) {
+          return;
+        }
+        if (global.AppPlayer && global.AppPlayer.isOpen()) {
+          global.AppPlayer.toggleOsd();
+        }
+      });
+      playerOverlay.addEventListener('dblclick', function (e) {
+        if (e.target && e.target.closest && (e.target.closest('.osd-controls') || e.target.closest('button'))) {
+          return;
+        }
+        if (global.AppPlayer && global.AppPlayer.isOpen()) {
+          closePlayer();
+        }
+      });
+    }
   }
 
   // --- Bootstrap ---
