@@ -1,0 +1,53 @@
+/* ==========================================================================
+   IpTvPlayerTizen - OLED/TV Dark Themes
+   6 selectable accent palettes applied via [data-theme="..."]
+   ========================================================================== */
+
+:root,
+[data-theme="ocean"] {
+  --accent: #8AB4F8;
+  --accent-rgb: 138, 180, 248;
+  --accent-glow: rgba(138, 180, 248, 0.45);
+  --accent-soft: rgba(138, 180, 248, 0.16);
+  --accent-text: #061020;
+}
+
+[data-theme="emerald"] {
+  --accent: #34D399;
+  --accent-rgb: 52, 211, 153;
+  --accent-glow: rgba(52, 211, 153, 0.45);
+  --accent-soft: rgba(52, 211, 153, 0.16);
+  --accent-text: #041911;
+}
+
+[data-theme="sunset"] {
+  --accent: #FB923C;
+  --accent-rgb: 251, 146, 60;
+  --accent-glow: rgba(251, 146, 60, 0.45);
+  --accent-soft: rgba(251, 146, 60, 0.16);
+  --accent-text: #1F0D02;
+}
+
+[data-theme="amethyst"] {
+  --accent: #C084FC;
+  --accent-rgb: 192, 132, 252;
+  --accent-glow: rgba(192, 132, 252, 0.45);
+  --accent-soft: rgba(192, 132, 252, 0.16);
+  --accent-text: #170826;
+}
+
+[data-theme="ruby"] {
+  --accent: #F87171;
+  --accent-rgb: 248, 113, 113;
+  --accent-glow: rgba(248, 113, 113, 0.45);
+  --accent-soft: rgba(248, 113, 113, 0.16);
+  --accent-text: #240707;
+}
+
+[data-theme="silver"] {
+  --accent: #E5E7EB;
+  --accent-rgb: 229, 231, 235;
+  --accent-glow: rgba(229, 231, 235, 0.40);
+  --accent-soft: rgba(229, 231, 235, 0.14);
+  --accent-text: #0B0F17;
+}

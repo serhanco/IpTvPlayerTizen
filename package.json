@@ -1,0 +1,16 @@
+{
+  "name": "alfa-iptv-tizen",
+  "version": "1.0.0",
+  "description": "Alfa IPTV Player for Samsung Tizen Smart TVs",
+  "type": "module",
+  "author": "Serhan Demirel <info@serhandemirel.com>",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "package:wgt": "node scripts/package-wgt.mjs",
+    "lint:syntax": "node -e \"import('fs').then(async fs => { const { execSync } = await import('child_process'); for (const f of fs.readdirSync('js')) { if (f.endsWith('.js')) execSync('node --check js/' + f); } })\""
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

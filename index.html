@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="ocean">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Alfa IPTV — Tizen TV</title>
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="stylesheet" href="css/themes.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <!-- Floating Banners (Network Guard & GitHub Update) -->
+  <div class="banner-stack" aria-live="polite">
+    <div id="networkBanner" class="banner banner--network hidden" role="status">
+      <div class="banner__left">
+        <span class="banner__dot"></span>
+        <span id="networkBannerText" class="banner__text" data-i18n="banner.networkChecking">Checking network connection...</span>
+      </div>
+      <div class="banner__actions">
+        <button id="btnNetworkRetry" class="btn btn--sm focusable" type="button" data-i18n="banner.retry">Retry</button>
+      </div>
+    </div>
+
+    <div id="updateBanner" class="banner banner--update hidden" role="status">
+      <div class="banner__left">
+        <span class="banner__dot"></span>
+        <span id="updateBannerText" class="banner__text">New version available!</span>
+      </div>
+      <div class="banner__actions">
+        <button id="btnUpdateOpenSettings" class="btn btn--sm btn--primary focusable" type="button" data-i18n="banner.review">Review</button>
+        <button id="btnUpdateDismiss" class="btn btn--sm focusable" type="button" data-i18n="banner.dismiss">Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Status Bar -->
+  <header class="topbar">
+    <div class="topbar__brand">
+      <img src="icon.png" alt="Alfa IPTV" class="topbar__logo" />
+      <span class="topbar__title" data-i18n="app.title">Alfa IPTV</span>
+      <span id="activePlaylistBadge" class="topbar__badge" data-i18n="topbar.noPlaylist">No Playlist</span>
+    </div>
+
+    <div class="topbar__right">
+      <div id="sleepTimerPill" class="pill pill--sleep hidden">
+        <span data-i18n="topbar.sleepLabel">Sleep</span>:
+        <span id="sleepTimerCountdown">00:00</span>
+      </div>
+      <button id="btnTopSettings" class="btn btn--sm focusable" type="button" data-i18n="topbar.settings">Settings</button>
+      <div id="topClock" class="topbar__clock">00:00</div>
+    </div>
+  </header>
+
+  <!-- Main 16:9 Shell -->
+  <div class="shell">
+    <!-- Left Sidebar Navigation -->
+    <aside class="sidebar" aria-label="Main Menu">
+      <nav class="nav-list">
+        <button class="nav-btn is-active focusable" data-view="live" type="button">
+          <span class="nav-btn__left"><span class="nav-btn__icon">📺</span><span data-i18n="nav.live">Live TV</span></span>
+          <span id="countLive" class="nav-btn__count">0</span>
+        </button>
+        <button class="nav-btn focusable" data-view="movies" type="button">
+          <span class="nav-btn__left"><span class="nav-btn__icon">🎬</span><span data-i18n="nav.movies">Movies</span></span>
+          <span id="countMovies" class="nav-btn__count">0</span>
+        </button>
+        <button class="nav-btn focusable" data-view="series" type="button">
+          <span class="nav-btn__left"><span class="nav-btn__icon">🎞️</span><span data-i18n="nav.series">Series</span></span>
+          <span id="countSeries" class="nav-btn__count">0</span>
+        </button>
+        <button class="nav-btn focusable" data-view="favorites" type="button">
+          <span class="nav-btn__left"><span class="nav-btn__icon">★</span><span data-i18n="nav.favorites">Favorites</span></span>
+          <span id="countFavorites" class="nav-btn__count">0</span>
+        </button>
+        <button class="nav-btn focusable" data-view="search" type="button">
+          <span class="nav-btn__left"><span class="nav-btn__icon">🔍</span><span data-i18n="nav.search">Search</span></span>
+          <span id="navVoiceBadge" class="nav-btn__count">EN/TR</span>
+        </button>
+        <button class="nav-btn focusable" data-view="settings" type="button">
+          <span class="nav-btn__left"><span class="nav-btn__icon">⚙️</span><span data-i18n="nav.settings">Settings</span></span>
+          <span id="navAppVersion" class="nav-btn__count">v1.0.0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar__footer">
+        <div><strong>D-Pad:</strong> Arrows, Enter, Back</div>
+        <div><strong>CH +/-:</strong> Channel &bull; <strong>Red:</strong> Favorite</div>
+      </div>
+    </aside>
+
+    <!-- Main Content Stage -->
+    <main class="stage">
+      <!-- 1. Live TV View -->
+      <section id="view-live" class="view">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title" data-i18n="live.title">Live TV</h1>
+            <p id="liveSubtitle" class="view-subtitle" data-i18n="live.subtitle">Select a channel to watch</p>
+          </div>
+          <div class="pager">
+            <button id="btnLivePrevPage" class="btn btn--sm focusable" type="button" data-i18n="common.prev">◀ Prev</button>
+            <span id="livePageInfo" class="pager__info">1 / 1</span>
+            <button id="btnLiveNextPage" class="btn btn--sm focusable" type="button" data-i18n="common.next">Next ▶</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div id="liveGroupStrip" class="chip-strip"></div>
+        </div>
+
+        <div class="live-split">
+          <div id="liveChannelList" class="channel-list"></div>
+
+          <aside class="preview-panel">
+            <div class="preview-box">
+              <video id="previewVideo" class="player-video hidden" playsinline muted></video>
+              <div id="previewPlaceholder" class="preview-box__placeholder" data-i18n="live.subtitle">
+                Select a channel to watch
+              </div>
+            </div>
+            <div>
+              <div id="previewTitle" class="preview-info__title" data-i18n="live.noChannel">No Channel Selected</div>
+              <div id="previewSub" class="preview-info__sub" data-i18n="live.previewSub">Group and quality info</div>
+            </div>
+            <div class="preview-actions">
+              <button id="btnPreviewPlay" class="btn btn--primary focusable" type="button" data-i18n="live.watchFullscreen">Watch Fullscreen</button>
+              <button id="btnPreviewFav" class="btn focusable" type="button" data-i18n="live.addFavorite">Add to Favorites</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- 2. Movies View -->
+      <section id="view-movies" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title" data-i18n="movies.title">Movies</h1>
+            <p id="moviesSubtitle" class="view-subtitle" data-i18n="movies.subtitle">Movie archive from M3U playlist</p>
+          </div>
+          <div class="pager">
+            <button id="btnMoviesPrevPage" class="btn btn--sm focusable" type="button" data-i18n="common.prev">◀ Prev</button>
+            <span id="moviesPageInfo" class="pager__info">1 / 1</span>
+            <button id="btnMoviesNextPage" class="btn btn--sm focusable" type="button" data-i18n="common.next">Next ▶</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <div id="moviesGroupStrip" class="chip-strip"></div>
+        </div>
+        <div id="moviesGrid" class="media-grid"></div>
+      </section>
+
+      <!-- 3. Series View -->
+      <section id="view-series" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title" data-i18n="series.title">Series</h1>
+            <p id="seriesSubtitle" class="view-subtitle" data-i18n="series.subtitle">Series grouped by season and episode</p>
+          </div>
+          <div class="pager">
+            <button id="btnSeriesPrevPage" class="btn btn--sm focusable" type="button" data-i18n="common.prev">◀ Prev</button>
+            <span id="seriesPageInfo" class="pager__info">1 / 1</span>
+            <button id="btnSeriesNextPage" class="btn btn--sm focusable" type="button" data-i18n="common.next">Next ▶</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <div id="seriesGroupStrip" class="chip-strip"></div>
+        </div>
+        <div id="seriesGrid" class="media-grid"></div>
+      </section>
+
+      <!-- 4. Favorites View -->
+      <section id="view-favorites" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title" data-i18n="favorites.title">Favorites</h1>
+            <p class="view-subtitle" data-i18n="favorites.subtitle">Your favorite channels, movies, and series</p>
+          </div>
+        </div>
+        <div id="favoritesGrid" class="media-grid"></div>
+      </section>
+
+      <!-- 5. Search View -->
+      <section id="view-search" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title" data-i18n="search.title">Search</h1>
+            <p class="view-subtitle" data-i18n="search.subtitle">Search across Live TV, Movies, and Series</p>
+          </div>
+        </div>
+        <div class="search-bar">
+          <input id="searchInput" class="input focusable" type="text" data-i18n-placeholder="search.placeholder" placeholder="e.g. beIN Sports, News, Hacks..." />
+          <button id="btnVoiceSearch" class="btn btn--primary focusable" type="button" data-i18n="search.voiceBtn">🎙️ Voice Search (EN)</button>
+          <button id="btnClearSearch" class="btn focusable" type="button" data-i18n="search.clear">Clear</button>
+        </div>
+        <div id="voiceStatus" class="voice-status"></div>
+        <div id="searchGrid" class="media-grid"></div>
+      </section>
+
+      <!-- 6. Settings View -->
+      <section id="view-settings" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title" data-i18n="settings.title">Settings</h1>
+            <p class="view-subtitle" data-i18n="settings.subtitle">Playlist, theme, sleep timer, and system settings</p>
+          </div>
+        </div>
+
+        <div class="settings-scroll">
+          <!-- a) Playlist Management -->
+          <div class="settings-card settings-card--full">
+            <div class="settings-card__title">
+              <span data-i18n="settings.playlistTitle">Playlist Management (M3U)</span>
+              <span id="playlistParseStatus" class="tag tag--accent" data-i18n="common.ready">Ready</span>
+            </div>
+            <p class="settings-card__desc" data-i18n="settings.playlistDesc">
+              Load a playlist via URL, local M3U file, or built-in sample.
+            </p>
+            <div class="search-bar">
+              <input id="m3uUrlInput" class="input focusable" type="url" data-i18n-placeholder="settings.m3uPlaceholder" placeholder="https://example.com/playlist.m3u" />
+              <button id="btnLoadM3uUrl" class="btn btn--primary focusable" type="button" data-i18n="settings.loadUrl">Load URL</button>
+              <button id="btnUploadM3uFile" class="btn focusable" type="button" data-i18n="settings.uploadFile">Choose File</button>
+              <button id="btnLoadSampleM3u" class="btn focusable" type="button" data-i18n="settings.loadSample">Sample List</button>
+              <input id="m3uFileInput" type="file" accept=".m3u,.m3u8,.txt" class="hidden" />
+            </div>
+            <div class="row-wrap" id="savedPlaylistsRow"></div>
+          </div>
+
+          <!-- Language / Dil Selector -->
+          <div class="settings-card">
+            <div class="settings-card__title" data-i18n="settings.languageTitle">Language / Dil</div>
+            <p class="settings-card__desc" data-i18n="settings.languageDesc">
+              Choose interface &amp; voice search language (Auto detects TV system language).
+            </p>
+            <div class="row-wrap" id="languageSelectorRow">
+              <button class="btn btn--sm lang-opt focusable" data-lang-pref="auto" type="button" data-i18n="settings.langAuto">Auto (System)</button>
+              <button class="btn btn--sm lang-opt focusable" data-lang-pref="en" type="button" data-i18n="settings.langEn">English</button>
+              <button class="btn btn--sm lang-opt focusable" data-lang-pref="tr" type="button" data-i18n="settings.langTr">Türkçe</button>
+            </div>
+          </div>
+
+          <!-- b) Theme / Color Palette -->
+          <div class="settings-card">
+            <div class="settings-card__title" data-i18n="settings.themeTitle">Theme / Color Palette</div>
+            <p class="settings-card__desc" data-i18n="settings.themeDesc">OLED-friendly dark accent palettes.</p>
+            <div id="themeGrid" class="theme-grid">
+              <button class="theme-btn focusable" data-theme-id="ocean" type="button">
+                <span class="theme-swatch" style="background:#8AB4F8"></span><span data-i18n="theme.ocean">Ocean</span>
+              </button>
+              <button class="theme-btn focusable" data-theme-id="emerald" type="button">
+                <span class="theme-swatch" style="background:#34D399"></span><span data-i18n="theme.emerald">Emerald</span>
+              </button>
+              <button class="theme-btn focusable" data-theme-id="sunset" type="button">
+                <span class="theme-swatch" style="background:#FB923C"></span><span data-i18n="theme.sunset">Sunset</span>
+              </button>
+              <button class="theme-btn focusable" data-theme-id="amethyst" type="button">
+                <span class="theme-swatch" style="background:#C084FC"></span><span data-i18n="theme.amethyst">Amethyst</span>
+              </button>
+              <button class="theme-btn focusable" data-theme-id="ruby" type="button">
+                <span class="theme-swatch" style="background:#F87171"></span><span data-i18n="theme.ruby">Ruby</span>
+              </button>
+              <button class="theme-btn focusable" data-theme-id="silver" type="button">
+                <span class="theme-swatch" style="background:#E5E7EB"></span><span data-i18n="theme.silver">Silver</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- c) Sleep Timer -->
+          <div class="settings-card">
+            <div class="settings-card__title">
+              <span data-i18n="settings.sleepTitle">Sleep Timer</span>
+              <span id="settingsSleepStatus" class="tag" data-i18n="common.off">Off</span>
+            </div>
+            <p class="settings-card__desc" data-i18n="settings.sleepDesc">
+              Automatically pauses playback and dims/sleeps TV screen when timer expires.
+            </p>
+            <div class="row-wrap">
+              <button class="btn btn--sm sleep-opt focusable" data-minutes="15" type="button">15 min</button>
+              <button class="btn btn--sm sleep-opt focusable" data-minutes="30" type="button">30 min</button>
+              <button class="btn btn--sm sleep-opt focusable" data-minutes="45" type="button">45 min</button>
+              <button class="btn btn--sm sleep-opt focusable" data-minutes="60" type="button">60 min</button>
+              <button class="btn btn--sm sleep-opt focusable" data-minutes="90" type="button">90 min</button>
+              <button class="btn btn--sm sleep-opt focusable" data-minutes="120" type="button">120 min</button>
+              <button id="btnCancelSleep" class="btn btn--sm btn--danger focusable" type="button" data-i18n="settings.sleepCancel">Cancel</button>
+            </div>
+          </div>
+
+          <!-- d) Experimental Card -->
+          <div class="settings-card">
+            <div class="settings-card__title" data-i18n="settings.expTitle">Experimental</div>
+            <div class="settings-note" data-i18n="settings.expNote">Behavior may vary depending on TV firmware.</div>
+            <div class="row-wrap">
+              <span class="view-subtitle" data-i18n="settings.expPictureMode">Picture Mode</span>
+              <button class="btn btn--sm exp-mode focusable" data-mode="standard" type="button" data-i18n="settings.expModeStandard">Standard</button>
+              <button class="btn btn--sm exp-mode focusable" data-mode="vivid" type="button" data-i18n="settings.expModeVivid">Vivid</button>
+              <button class="btn btn--sm exp-mode focusable" data-mode="cinema" type="button" data-i18n="settings.expModeCinema">Cinema</button>
+              <button class="btn btn--sm exp-mode focusable" data-mode="sports" type="button" data-i18n="settings.expModeSports">Sports</button>
+            </div>
+            <div class="row-wrap">
+              <span class="view-subtitle"><span data-i18n="settings.expBrightness">Brightness</span>: <strong id="expBrightnessVal">100%</strong></span>
+              <button id="btnBrightnessDown" class="btn btn--sm focusable" type="button">-10%</button>
+              <button id="btnBrightnessUp" class="btn btn--sm focusable" type="button">+10%</button>
+              <span class="view-subtitle"><span data-i18n="settings.expContrast">Contrast</span>: <strong id="expContrastVal">100%</strong></span>
+              <button id="btnContrastDown" class="btn btn--sm focusable" type="button">-10%</button>
+              <button id="btnContrastUp" class="btn btn--sm focusable" type="button">+10%</button>
+            </div>
+            <div class="row-wrap">
+              <span class="view-subtitle" data-i18n="settings.expDecoder">Video Decoder</span>
+              <button class="btn btn--sm exp-decoder focusable" data-decoder="auto" type="button" data-i18n="settings.expDecoderAuto">Auto</button>
+              <button class="btn btn--sm exp-decoder focusable" data-decoder="avplay" type="button" data-i18n="settings.expDecoderAvplay">Tizen AVPlay</button>
+              <button class="btn btn--sm exp-decoder focusable" data-decoder="html5" type="button" data-i18n="settings.expDecoderHtml5">HTML5 Video</button>
+            </div>
+          </div>
+
+          <!-- e) Software Update -->
+          <div class="settings-card">
+            <div class="settings-card__title">
+              <span data-i18n="settings.updateTitle">Software Update</span>
+              <span id="settingsCurrentVersion" class="tag tag--accent">v1.0.0</span>
+            </div>
+            <p id="updateStatusText" class="settings-card__desc" data-i18n="settings.updateDesc">
+              Check GitHub Releases for newer .wgt packages.
+            </p>
+            <div class="row-wrap">
+              <button id="btnCheckUpdates" class="btn btn--primary focusable" type="button" data-i18n="settings.updateCheckBtn">Check for Updates</button>
+              <button id="btnShowUpdateQr" class="btn focusable" type="button" data-i18n="settings.updateQrBtn">Show Release QR</button>
+            </div>
+            <div id="updateReleaseNotes" class="settings-card__desc hidden"></div>
+          </div>
+
+          <!-- f) Developer & Contact Card -->
+          <div class="settings-card settings-card--full">
+            <div class="settings-card__title">
+              <span><span data-i18n="settings.devTitle">Developer &amp; Contact</span> — <span data-i18n="settings.devName">Serhan Demirel</span></span>
+              <span class="tag" data-i18n="qr.modalTitle">Scan with Phone</span>
+            </div>
+            <p class="settings-card__desc" data-i18n="settings.devDesc">
+              Select any link to open or scan its QR code with your phone.
+            </p>
+            <div class="dev-grid">
+              <div class="dev-links" id="devLinksList">
+                <button class="dev-link-btn is-active focusable" data-qr-url="https://serhandemirel.com" data-qr-label="serhandemirel.com" type="button">
+                  <span class="dev-link-btn__label" data-i18n="settings.devWeb">Website</span>
+                  <span class="dev-link-btn__val">serhandemirel.com</span>
+                </button>
+                <button class="dev-link-btn focusable" data-qr-url="mailto:info@serhandemirel.com" data-qr-label="info@serhandemirel.com" type="button">
+                  <span class="dev-link-btn__label" data-i18n="settings.devEmail">Email</span>
+                  <span class="dev-link-btn__val">info@serhandemirel.com</span>
+                </button>
+                <button class="dev-link-btn focusable" data-qr-url="https://instagram.com/serhanco" data-qr-label="@serhanco" type="button">
+                  <span class="dev-link-btn__label" data-i18n="settings.devInstagram">Instagram</span>
+                  <span class="dev-link-btn__val">@serhanco</span>
+                </button>
+                <button class="dev-link-btn focusable" data-qr-url="https://github.com/serhanco" data-qr-label="serhanco" type="button">
+                  <span class="dev-link-btn__label" data-i18n="settings.devGithub">GitHub</span>
+                  <span class="dev-link-btn__val">serhanco</span>
+                </button>
+                <button class="dev-link-btn focusable" data-qr-url="https://linkedin.com/in/serhandemirel" data-qr-label="serhandemirel" type="button">
+                  <span class="dev-link-btn__label" data-i18n="settings.devLinkedin">LinkedIn</span>
+                  <span class="dev-link-btn__val">serhandemirel</span>
+                </button>
+              </div>
+              <div class="qr-box">
+                <div id="devQrFrame" class="qr-box__frame"></div>
+                <div id="devQrCaption" class="qr-box__caption">serhandemirel.com</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Fullscreen Video Player + OSD -->
+  <div id="playerOverlay" class="player-overlay hidden" aria-hidden="true">
+    <object id="avplayObject" class="player-avplay hidden" type="application/avplayer"></object>
+    <video id="html5Video" class="player-video" playsinline autoplay></video>
+
+    <div id="playerOsd" class="player-osd">
+      <div class="osd-top">
+        <div>
+          <div id="osdTitle" class="osd-title">Channel</div>
+          <div id="osdSub" class="osd-sub">Group &bull; Quality</div>
+        </div>
+        <div id="osdSleepBadge" class="pill pill--sleep hidden"></div>
+      </div>
+
+      <div class="osd-bottom">
+        <div class="osd-controls">
+          <button id="btnOsdPrev" class="btn focusable" type="button" data-i18n="player.prevChannel">Prev Ch</button>
+          <button id="btnOsdPlayPause" class="btn btn--primary focusable" type="button" data-i18n="player.playPause">Play / Pause</button>
+          <button id="btnOsdNext" class="btn focusable" type="button" data-i18n="player.nextChannel">Next Ch</button>
+          <button id="btnOsdFav" class="btn focusable" type="button" data-i18n="live.addFavorite">Add to Favorites</button>
+          <button id="btnOsdClose" class="btn btn--danger focusable" type="button" data-i18n="player.back">Back</button>
+        </div>
+        <div id="osdStatus" class="pill" data-i18n="common.ready">Ready</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal (Series Episodes / QR) -->
+  <div id="appModalBackdrop" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal__header">
+        <h2 id="modalTitle" class="view-title">Details</h2>
+        <button id="btnModalClose" class="btn btn--sm focusable" type="button" data-i18n="common.close">Close</button>
+      </div>
+      <div id="modalBody" class="modal__body"></div>
+    </div>
+  </div>
+
+  <!-- Sleep Dimming Overlay -->
+  <div id="sleepDimOverlay" class="sleep-dim-overlay hidden" aria-hidden="true">
+    <h2 data-i18n="player.sleepOverlayTitle">Sleep Timer Active</h2>
+    <p class="view-subtitle" data-i18n="player.sleepOverlaySub">Press any remote button to wake screen</p>
+    <button id="btnWakeFromSleep" class="btn btn--primary focusable" type="button" data-i18n="common.close">Close</button>
+  </div>
+
+  <!-- Tizen WebAPIs (present on Tizen TV, safely ignored in standard browsers) -->
+  <script type="text/javascript" src="$WEBAPIS/webapis/webapis.js"></script>
+  <!-- Core Platform & Data Layer -->
+  <script src="js/tizen-bridge.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/m3u-parser.js"></script>
+  <script src="js/network-guard.js"></script>
+  <script src="js/updater.js"></script>
+  <!-- UI & Player Layer -->
+  <script src="js/qr.js"></script>
+  <script src="js/dpad.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

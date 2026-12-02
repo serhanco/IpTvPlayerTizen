@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#14233C"/>
+      <stop offset="55%" stop-color="#0D1422"/>
+      <stop offset="100%" stop-color="#0B0F17"/>
+    </radialGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#8AB4F8"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="waveGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="14" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Dark OLED Background -->
+  <rect x="0" y="0" width="512" height="512" rx="108" fill="url(#bgGlow)"/>
+  <rect x="14" y="14" width="484" height="484" rx="96" fill="none" stroke="url(#accentGrad)" stroke-opacity="0.28" stroke-width="3"/>
+
+  <!-- Subtle outer broadcast arcs -->
+  <path d="M 332 132 A 150 150 0 0 1 384 360" fill="none" stroke="url(#waveGrad)" stroke-width="14" stroke-linecap="round" stroke-opacity="0.35" filter="url(#glow)"/>
+  <path d="M 304 168 A 108 108 0 0 1 344 330" fill="none" stroke="url(#waveGrad)" stroke-width="14" stroke-linecap="round" stroke-opacity="0.65" filter="url(#glow)"/>
+
+  <!-- Glowing Play Triangle + Signal Motif -->
+  <g filter="url(#glow)">
+    <path d="M 154 142 C 154 128 170 120 182 128 L 326 226 C 336 233 336 249 326 256 L 182 354 C 170 362 154 354 154 340 Z"
+          fill="url(#accentGrad)"/>
+    <path d="M 184 186 L 274 241 L 184 296 Z" fill="#0B0F17" fill-opacity="0.28"/>
+  </g>
+
+  <!-- Bottom Signal Bar -->
+  <rect x="156" y="392" width="200" height="10" rx="5" fill="url(#waveGrad)" opacity="0.85"/>
+</svg>
