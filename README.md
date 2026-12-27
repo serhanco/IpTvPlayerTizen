@@ -17,6 +17,26 @@ A lightweight, high-performance, remote-friendly IPTV player built for Samsung T
 | --- | --- |
 | ![Settings General](docs/screenshots/settings-general.png) | ![Settings Developer](docs/screenshots/settings-developer.png) |
 
+### Full HD (1920×1080, demo playlist)
+
+Captured from the app itself running in a browser at 1920×1080 with a demo playlist (made-up channel names, open Blender films). No real channels are included with the app.
+
+| Live TV | Movies |
+| --- | --- |
+| ![Live TV](docs/screenshots/1080p/01-live-tv.png) | ![Movies](docs/screenshots/1080p/02-movies.png) |
+
+| Series | Search |
+| --- | --- |
+| ![Series](docs/screenshots/1080p/03-series.png) | ![Search](docs/screenshots/1080p/04-search.png) |
+
+| Settings | Settings: Updater & Developer |
+| --- | --- |
+| ![Settings](docs/screenshots/1080p/05-settings.png) | ![Settings Developer](docs/screenshots/1080p/06-settings-developer.png) |
+
+| Live TV (Türkçe) | |
+| --- | --- |
+| ![Live TV Turkish](docs/screenshots/1080p/07-live-tv-tr.png) | |
+
 ---
 
 ## Features
